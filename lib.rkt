@@ -42,6 +42,8 @@
                            (current-error-port)
                            (or (find-executable-path "importctl")
                                (error "Cannot find the importctl executable!"))
+                           "--class=machine"
+                           "--format=uncompressed"
                            "export-tar"
                            instance-name
                            "-"))
@@ -75,7 +77,10 @@
 
   (displayln "Waiting for backup to finish...")
   (subprocess-wait borg-sub)
-  (displayln "Done!"))
+  (define exit-code (subprocess-status borg-sub))
+  (if (and (number? exit-code) (zero? exit-code))
+      (displayln "Done!")
+      (displayln "Failed!")))
 
 (provide (struct-out Config)
          backup-instance)

@@ -1,5 +1,4 @@
 #lang typed/racket
-(require racket/cmdline)
 
 (: archive-name (-> String))
 (define (archive-name)
@@ -14,24 +13,45 @@
 
 (struct Config ([instance-name : String]
                 [passfile : (U String False)]
-                [repository : String]))
+                [repository : String]
+                [backend : (U 'nspawn 'incus)]))
+
+(: export-tar (-> (U 'nspawn 'incus) String Input-Port))
+(define (export-tar backend instance-name)
+  (cond
+    [(eq? 'incus backend)
+     (match-define-values (_ incus-out _ _)
+                          (subprocess
+                           #f
+                           (current-input-port)
+                           (current-error-port)
+                           (or (find-executable-path "incus")
+                               (error "Cannot find the incus executable!"))
+                           "export"
+                           instance-name
+                           "--instance-only"
+                           "--compression=none"
+                           "--quiet"
+                           "-"))
+     incus-out]
+    [(eq? 'nspawn backend)
+     (match-define-values (_ nspawn-out _ _)
+                          (subprocess
+                           #f
+                           (current-input-port)
+                           (current-error-port)
+                           (or (find-executable-path "importctl")
+                               (error "Cannot find the importctl executable!"))
+                           "export-tar"
+                           instance-name
+                           "-"))
+     nspawn-out]))
 
 (: backup-instance (-> Config Void))
 (define (backup-instance config)
-  (match-define-values (_ incus-out _ _)
-    (subprocess
-     #f
-     (current-input-port)
-     (current-error-port)
-     (or (find-executable-path "incus")
-         (error "Cannot find the incus executable!"))
-     "export"
-     (Config-instance-name config)
-     "--instance-only"
-     "--compression=none"
-     "--quiet"
-     "-"))
-
+  (define backup-out (export-tar
+                      (Config-backend config)
+                      (Config-instance-name config)))
   (match-define-values (borg-sub _ _ _)
     (parameterize ([current-environment-variables (current-environment-variables)])
       (define passfile (Config-passfile config))
@@ -43,7 +63,7 @@
         (putenv "BORG_PASSPHRASE" passphrase))
       (subprocess
        (current-output-port)
-       incus-out
+       backup-out
        (current-error-port)
        (or (find-executable-path "borg")
            (error "Cannot find the borg executable!"))

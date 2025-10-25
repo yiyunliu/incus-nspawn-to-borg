@@ -1,0 +1,84 @@
+* Backing up your nspawn and incus instances with borg
+This repository contains a simple utility script which backs up an [[https://www.freedesktop.org/software/systemd/man/latest/systemd-nspawn.html][nspawn]]
+or [[https://linuxcontainers.org/incus/][incus]] instance to an initialized [[https://www.borgbackup.org/][borg]] repository.
+** Installation
+Skip to the last section and simply copy paste the unix shell commands
+if you don't have the patience to install an unfamiliar language or
+don't want to proofread my Racket code to make sure it doesn't blow up
+your machine or steal your bitcoin.
+
+For ease of maintenance, I wrote the script in typed
+racket instead of perl or bash. To build the executable file, install
+[[https://racket-lang.org/download/][racket]] from your distribution.
+
+#+begin_src sh
+# Debian
+sudo apt install racket
+# Arch Linux
+sudo pacman -S racket
+#+end_src
+
+And that's it! The script doesn't contain any other dependencies other
+than the base racket installation. (That's precisely why I chose Racket
+in the first place!)
+
+Now all you need to do is to clone the repository and produce a
+standalone executable.
+#+begin_src sh
+git clone https://github.com/yiyunliu/incus-nspawn-to-borg
+cd incus-nspawn-to-borg
+# Pass the --embed-dlls to produce a standalone, dependency-free executable
+raco exec --embed-dlls main.rkt
+# Give the executable a sensible name that's not main
+mv main incus-nspawn-to-borg
+#+end_src
+
+The resulting =incus-nspawn-to-borg= executable file can be run on machines that don't
+have Racket installed as all the dependencies have been bundled together.
+** Usage
+Passing =-h= to the executable dumps the following help menu.
+#+begin_src sh
+usage: incus-nspawn-to-borg [ <option> ... ] <instance-name> <repository>
+
+<option> is one of
+
+  -p <pf>, --passphrase-file <pf>
+     Path of the file storing the borg repository passphrase
+/ -c, --incus
+|    Backup an incus instance (default)
+| -n, --nspawn
+\    Backup an nspawn instance
+  --help, -h
+     Show this help
+  --
+     Do not treat any remaining argument as a switch (at this level)
+
+ /|\ Brackets indicate mutually exclusive options.
+
+ Multiple single-letter switches can be combined after
+ one `-`. For example, `-h-` is the same as `-h --`.
+#+end_src
+
+*** Example: Backup an incus instance to a local disk
+In this example, I'll give you a full walkthrough where I initialize
+an encrypted borg repository and run the script to backup one of my
+incus instances.
+
+TODO
+
+
+** Some hardcoded options
+By default, the script makes nspawn and incus spit out uncompressed
+tarballs and let's borg do the compression and deduplication. The
+compression algorithm is hardcoded to =-zstd=, which I consider a good
+compromise between speed, compression ratio, and the cost of hard
+drives.
+
+The nspawn option by default only exports instances with class set to
+machines (i.e. whatever's stored under =/var/lib/machines=).
+
+The archive name is auto-generated based on the current time using the
+format =YYYYMMDDHHMM=.
+
+** The simple unix commands beneath the parentheses
+TODO

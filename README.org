@@ -3,9 +3,7 @@ This repository contains a simple utility script which backs up an [[https://www
 or [[https://linuxcontainers.org/incus/][incus]] instance to an initialized [[https://www.borgbackup.org/][borg]] repository.
 ** Installation
 Skip to the last section and simply copy paste the unix shell commands
-if you don't have the patience to install an unfamiliar language or
-don't want to proofread my Racket code to make sure it doesn't blow up
-your machine or steal your bitcoin.
+if you don't want to install any extra dependencies.
 
 For ease of maintenance, I wrote the script in typed
 racket instead of perl or bash. To build the executable file, install
@@ -64,7 +62,38 @@ In this example, I'll give you a full walkthrough where I initialize
 an encrypted borg repository and run the script to backup one of my
 incus instances.
 
-TODO
+First, check which instances you have available on
+your machine.
+#+begin_src sh
+$ sudo incus ls
++---------------+---------+-----------------------+--------------------------------------------
+|     NAME      |  STATE  |         IPV4          |     IPV6          |   TYPE    | SNAPSHOTS |
++---------------+---------+-----------------------+--------------------------------------------
+| actual-budget | RUNNING | 192.168.51.20 (eth0)  | [redacted] (eth0) | CONTAINER | 0         |
++---------------+---------+-----------------------+--------------------------------------------
+#+end_src
+
+Next, if you haven't already, initialize a borg repository.
+#+begin_src sh
+# we assume that mnt is where your external hard-drive is mounted
+$ cd /mnt
+$ sudo borg init --encryption=repokey /mnt/actual-budget
+#+end_src
+Type in the passphrase and backup the repository key as instructed. We
+want to store the passphrase in a secure directory so the script can
+load it and perform the backup without the user typing in the password
+interactively. For the rest of the example, we assume that the
+password has been stored in the file
+=/etc/borg-passphrase/actual-budget=. Do make sure that the file does
+not contain any trailing newline unless it is part of the password.
+
+
+Now it's time to actually perform the backup.
+#+begin_src sh
+$ sudo incus-borg -n -p /etc/borg-passphrase/actual-budget actual-budget /mnt/actual-budget
+#+end_src
+Once it finishes successfully, the script should print out "Done!".
+
 
 
 ** Some hardcoded options
@@ -81,4 +110,28 @@ The archive name is auto-generated based on the current time using the
 format =YYYYMMDDHHMM=.
 
 ** The simple unix commands beneath the parentheses
-TODO
+
+All it takes is piping the export command to the borg import command.
+
+*** Exporting instances as tarballs to stdout
+
+**** incus
+#+begin_src sh
+sudo incus export <instance-name>  --instance-only --compression=none -q -
+#+end_src
+Note that the =-= flag is undocumented as of 2025-10-26. I noticed
+that the functionality was there when I was reading the source code of
+incus. The patch that documents the usage should be merged by the next
+release.
+
+**** systemd-nspawn
+#+begin_src sh
+sudo importctl --class=machine --format=uncompressed export-tar <instance-name> -
+#+end_src
+Note that the =-= flag at the end can be omitted, although I like to
+include it for clarity.
+
+*** Importing tarballs from stdin with borg
+#+begin_src sh
+sudo borg import-tar --compression zstd <repository>::<archive-name> -
+#+end_src
